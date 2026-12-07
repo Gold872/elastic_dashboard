@@ -156,17 +156,31 @@ class FieldWidgetModel extends MultiTopicNTWidgetModel {
 
   bool rendered = false;
 
-  FieldObject getRobotObject() {
+  List<FieldObject> getRobotObject() {
     List<Object?> robotPositionRaw =
         robotSubscription.value?.tryCast<List<Object?>>() ?? [];
 
-    if (isPoseStruct(robotTopicName)) {
+    if (isPoseArrayStruct(robotTopicName)) {
+      List<int> poseBytes = robotPositionRaw.whereType<int>().toList();
+
+      List<Pose2dStruct> poseStructArray = Pose2dStruct.listFromBytes(
+        Uint8List.fromList(poseBytes),
+      );
+
+      if (poseStructArray.isEmpty) {
+        poseStructArray.add(Pose2dStruct(x: 0, y: 0, angle: 0));
+      }
+
+      return poseStructArray
+          .map((e) => FieldObject(type: FieldObjectType.robot, pose: e))
+          .toList();
+    } else if (isPoseStruct(robotTopicName)) {
       List<int> poseBytes = robotPositionRaw.whereType<int>().toList();
       Pose2dStruct poseStruct = Pose2dStruct.valueFromBytes(
         Uint8List.fromList(poseBytes),
       );
 
-      return FieldObject(type: FieldObjectType.robot, pose: poseStruct);
+      return [FieldObject(type: FieldObjectType.robot, pose: poseStruct)];
     } else {
       List<double> robotPosition = robotPositionRaw
           .whereType<double>()
@@ -181,10 +195,12 @@ class FieldWidgetModel extends MultiTopicNTWidgetModel {
         robotY = robotPosition[1];
         robotTheta = radians(robotPosition[2]);
       }
-      return FieldObject(
-        type: FieldObjectType.robot,
-        pose: Pose2dStruct(x: robotX, y: robotY, angle: robotTheta),
-      );
+      return [
+        FieldObject(
+          type: FieldObjectType.robot,
+          pose: Pose2dStruct(x: robotX, y: robotY, angle: robotTheta),
+        ),
+      ];
     }
   }
 
