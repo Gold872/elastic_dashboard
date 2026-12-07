@@ -278,6 +278,48 @@ void main() {
       expect(find.byType(Image), findsOneWidget);
     });
 
+    testWidgets('empty robot struct array, no trajectory, no other objects', (
+      widgetTester,
+    ) async {
+      NTConnection ntConnection = createMockOnlineNT4(
+        virtualTopics: [
+          NT4Topic(
+            name: 'Test/Field/Robot',
+            type: NT4Type.array(NT4Type.struct('Pose2d')),
+            properties: {},
+          ),
+        ],
+        virtualValues: {
+          'Test/Field/Robot': [],
+        },
+      );
+
+      NTWidgetModel fieldWidgetModel = NTWidgetRegistry.buildNTModelFromJson(
+        ntConnection,
+        preferences,
+        'Field',
+        fieldWidgetJson,
+      );
+
+      await widgetTester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ChangeNotifierProvider<NTWidgetModel>.value(
+              value: fieldWidgetModel,
+              child: const FieldWidget(),
+            ),
+          ),
+        ),
+      );
+
+      await widgetTester.pumpAndSettle();
+
+      expect(find.byType(CustomPaint), findsNWidgets(2));
+      expect(trajectoryWidget, findsNothing);
+      expect(fieldObject, findsNWidgets(1));
+      expect(find.byType(Image), findsOneWidget);
+    });
+
     testWidgets('non-struct trajectory', (widgetTester) async {
       List<double> fakeTrajectory = [];
 
