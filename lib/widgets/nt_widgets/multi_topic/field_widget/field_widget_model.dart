@@ -167,6 +167,10 @@ class FieldWidgetModel extends MultiTopicNTWidgetModel {
         Uint8List.fromList(poseBytes),
       );
 
+      if (poseStructArray.isEmpty) {
+        poseStructArray.add(Pose2dStruct(x: 0, y: 0, angle: 0));
+      }
+
       return poseStructArray
           .map((e) => FieldObject(type: FieldObjectType.robot, pose: e))
           .toList();
