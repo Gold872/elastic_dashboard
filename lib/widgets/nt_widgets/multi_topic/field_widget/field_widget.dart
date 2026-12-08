@@ -187,19 +187,14 @@ class FieldWidget extends NTWidget {
     return otherObjectsWidgets;
   }
 
-  Widget _buildRobotOverlay({
+  Widget _buildRobotWidget({
     required FieldWidgetModel model,
+    required FieldObject robotObject,
     required Size size,
     required double scaleReduction,
     required Offset fieldCenter,
-    required double rotatedScaleReduction,
-    required BoxConstraints constraints,
-    required FittedSizes fittedSizes,
-    required Offset fittedCenter,
-    required TransformationController controller,
+    required Matrix4 totalTransform,
   }) {
-    final FieldObject robotObject = model.getRobotObject();
-
     Widget robot = _getTransformedFieldObject(
       model,
       object: robotObject,
@@ -210,19 +205,6 @@ class FieldWidget extends NTWidget {
         model.robotLengthMeters,
       ),
     );
-
-    Matrix4 innerTransform = Matrix4.identity()
-      ..translateByDouble(size.width / 2, size.height / 2, 0, 1)
-      ..scaleByDouble(
-        rotatedScaleReduction / scaleReduction,
-        rotatedScaleReduction / scaleReduction,
-        rotatedScaleReduction / scaleReduction,
-        1,
-      )
-      ..rotateZ(radians(model.fieldRotation))
-      ..translateByDouble(-size.width / 2, -size.height / 2, 0, 1);
-
-    final Matrix4 totalTransform = controller.value * innerTransform;
 
     var (
       internalX,
@@ -249,44 +231,89 @@ class FieldWidget extends NTWidget {
       robotInStack,
     );
 
-    Widget? indicator;
-    if (robotInViewport.dx < 0 ||
-        robotInViewport.dx > size.width ||
-        robotInViewport.dy < 0 ||
-        robotInViewport.dy > size.height) {
-      Offset snappedViewport = Offset(
-        robotInViewport.dx.clamp(0, size.width),
-        robotInViewport.dy.clamp(0, size.height),
-      );
-
-      Offset snappedInStack = MatrixUtils.transformPoint(
-        Matrix4.inverted(totalTransform),
-        snappedViewport,
-      );
-
-      Offset indicatorPosition = snappedInStack - size.center(Offset.zero);
-
-      indicator = Transform.translate(
-        offset: indicatorPosition,
-        child: Container(
-          width:
-              model.robotWidthMeters *
-              model.field.pixelsPerMeterHorizontal *
-              scaleReduction /
-              totalTransform.getMaxScaleOnAxis(),
-          height:
-              model.robotLengthMeters *
-              model.field.pixelsPerMeterVertical *
-              scaleReduction /
-              totalTransform.getMaxScaleOnAxis(),
-          decoration: BoxDecoration(
-            color: model.robotColor,
-            shape: BoxShape.rectangle,
-            borderRadius: BorderRadius.circular(2.5),
-          ),
-        ),
-      );
+    if (robotInViewport.dx >= 0 &&
+        robotInViewport.dx <= size.width &&
+        robotInViewport.dy >= 0 &&
+        robotInViewport.dy <= size.height) {
+      return robot;
     }
+
+    if (model.showRobotOutsideWidget) {
+      return robot;
+    }
+
+    Offset snappedViewport = Offset(
+      robotInViewport.dx.clamp(0, size.width),
+      robotInViewport.dy.clamp(0, size.height),
+    );
+
+    Offset snappedInStack = MatrixUtils.transformPoint(
+      Matrix4.inverted(totalTransform),
+      snappedViewport,
+    );
+
+    Offset indicatorPosition = snappedInStack - size.center(Offset.zero);
+
+    return Transform.translate(
+      offset: indicatorPosition,
+      child: Container(
+        width:
+            model.robotWidthMeters *
+            model.field.pixelsPerMeterHorizontal *
+            scaleReduction /
+            totalTransform.getMaxScaleOnAxis(),
+        height:
+            model.robotLengthMeters *
+            model.field.pixelsPerMeterVertical *
+            scaleReduction /
+            totalTransform.getMaxScaleOnAxis(),
+        decoration: BoxDecoration(
+          color: model.robotColor,
+          shape: BoxShape.rectangle,
+          borderRadius: BorderRadius.circular(2.5),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRobotOverlay({
+    required FieldWidgetModel model,
+    required Size size,
+    required double scaleReduction,
+    required Offset fieldCenter,
+    required double rotatedScaleReduction,
+    required BoxConstraints constraints,
+    required FittedSizes fittedSizes,
+    required Offset fittedCenter,
+    required TransformationController controller,
+  }) {
+    final List<FieldObject> robotObjects = model.getRobotObject();
+
+    Matrix4 innerTransform = Matrix4.identity()
+      ..translateByDouble(size.width / 2, size.height / 2, 0, 1)
+      ..scaleByDouble(
+        rotatedScaleReduction / scaleReduction,
+        rotatedScaleReduction / scaleReduction,
+        rotatedScaleReduction / scaleReduction,
+        1,
+      )
+      ..rotateZ(radians(model.fieldRotation))
+      ..translateByDouble(-size.width / 2, -size.height / 2, 0, 1);
+
+    final Matrix4 totalTransform = controller.value * innerTransform;
+
+    final List<Widget> robotWidgets = robotObjects
+        .map(
+          (robotObject) => _buildRobotWidget(
+            model: model,
+            robotObject: robotObject,
+            size: size,
+            scaleReduction: scaleReduction,
+            fieldCenter: fieldCenter,
+            totalTransform: totalTransform,
+          ),
+        )
+        .toList();
 
     return Transform.scale(
       scale: rotatedScaleReduction / scaleReduction,
@@ -299,10 +326,7 @@ class FieldWidget extends NTWidget {
               height: constraints.maxHeight,
               width: constraints.maxWidth,
             ),
-            if (indicator == null || model.showRobotOutsideWidget)
-              robot
-            else
-              indicator,
+            ...robotWidgets,
           ],
         ),
       ),
