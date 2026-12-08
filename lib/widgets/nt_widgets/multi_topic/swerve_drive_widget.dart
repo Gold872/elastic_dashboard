@@ -525,7 +525,7 @@ class SwerveDrivePainter extends CustomPainter {
         Offset(size.width - circleRadius / 2, circleRadius / 2) + offset,
         frontRightArrowLength * cos(frontRightAngle) - circleRadius / 2,
         frontRightArrowLength * sin(frontRightAngle) + circleRadius / 2,
-        frontRight.angle,
+        frontRightAngle,
         arrowAngle,
         frontRightArrowBase,
         arrowPaint,
