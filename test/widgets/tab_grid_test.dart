@@ -15,6 +15,7 @@ import 'package:elastic_dashboard/widgets/dialog_widgets/dialog_text_input.dart'
 import 'package:elastic_dashboard/widgets/draggable_containers/draggable_list_layout.dart';
 import 'package:elastic_dashboard/widgets/draggable_containers/draggable_nt_widget_container.dart';
 import 'package:elastic_dashboard/widgets/draggable_containers/draggable_widget_container.dart';
+import 'package:elastic_dashboard/widgets/draggable_containers/models/list_layout_model.dart';
 import 'package:elastic_dashboard/widgets/nt_widgets/multi_topic/camera_stream.dart';
 import 'package:elastic_dashboard/widgets/nt_widgets/multi_topic/command_scheduler.dart';
 import 'package:elastic_dashboard/widgets/nt_widgets/multi_topic/command_widget.dart';
@@ -354,6 +355,64 @@ void main() async {
     await widgetTester.pumpAndSettle();
 
     expect(gyroWidget, findsOneWidget);
+  });
+
+  testWidgets('Off screen widgets can be resized back onto the screen', (
+    widgetTester,
+  ) async {
+    FlutterError.onError = ignoreOverflowErrors;
+    widgetTester.view.physicalSize = const Size(1920, 1080);
+    widgetTester.view.devicePixelRatio = 1.0;
+
+    final model = TabGridModel(
+      ntConnection: createMockOfflineNT4(),
+      preferences: preferences,
+      onAddWidgetPressed: () {},
+    );
+
+    await widgetTester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ChangeNotifierProvider<TabGridModel>.value(
+            value: model,
+            child: const TabGrid(),
+          ),
+        ),
+      ),
+    );
+
+    final widget = ListLayoutModel(
+      preferences: preferences,
+      title: 'Off Screen',
+      initialPosition: const Rect.fromLTWH(1536, 0, 768, 256),
+      onDragCancel: (_) {},
+    );
+    model.addWidget(widget);
+    await widgetTester.pumpAndSettle();
+
+    // Smaller, but still partially off the screen
+    expect(
+      model.isValidMoveLocation(
+        widget,
+        const Rect.fromLTWH(1536, 0, 512, 256),
+      ),
+      isTrue,
+    );
+    // Further off the screen
+    expect(
+      model.isValidMoveLocation(
+        widget,
+        const Rect.fromLTWH(1536, 0, 896, 256),
+      ),
+      isFalse,
+    );
+    expect(
+      model.isValidMoveLocation(
+        widget,
+        const Rect.fromLTWH(1536, 0, 768, 1152),
+      ),
+      isFalse,
+    );
   });
 
   testWidgets('Disposing properly unsubscribes', (widgetTester) async {

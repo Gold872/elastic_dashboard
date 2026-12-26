@@ -290,6 +290,15 @@ class TabGridModel extends ChangeNotifier {
     Size? gridSize;
     if (tabGridContext != null) {
       gridSize = MediaQuery.of(tabGridContext!).size;
+
+      // A widget can already be off the screen if its layout was made on a larger
+      // one, so allow any location that does not move it further off the screen
+      if (_widgetModels.contains(widget)) {
+        gridSize = Size(
+          max(gridSize.width, widget.displayRect.right),
+          max(gridSize.height, widget.displayRect.bottom),
+        );
+      }
     }
 
     for (WidgetContainerModel container in _widgetModels) {
